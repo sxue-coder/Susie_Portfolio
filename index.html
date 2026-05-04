@@ -1,0 +1,1127 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sales Performance Dashboard</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --cream:#FFF8F0;--cream-dark:#F5EDE0;--orange-light:#FED7AA;--orange-mid:#FB923C;
+  --orange:#F97316;--orange-deep:#EA580C;--text-dark:#1C1410;--text-mid:#6B4F3A;
+  --text-light:#A8845F;--white:#FFFFFF;--border:#F0DCC8;--shadow:rgba(249,115,22,.10);
+  --green-bg:#DCFCE7;--green-txt:#166534;--red-bg:#FEE2E2;--red-txt:#991B1B;
+}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{font-family:'DM Sans',sans-serif;background:var(--cream);color:var(--text-dark);min-height:100vh;}
+
+/* TOAST */
+#toast{position:fixed;top:20px;right:24px;z-index:9999;background:#1C1410;color:#FFF8F0;padding:10px 18px;border-radius:10px;font-size:13px;font-weight:500;display:flex;align-items:center;gap:8px;opacity:0;transform:translateY(-8px);transition:all .3s;pointer-events:none;}
+#toast.show{opacity:1;transform:translateY(0);}
+
+/* HEADER */
+.header{background:var(--white);border-bottom:1.5px solid var(--border);padding:14px 36px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100;}
+.header-left{display:flex;align-items:center;gap:14px;}
+.logo-dot{width:10px;height:10px;background:var(--orange);border-radius:50%;box-shadow:0 0 0 4px var(--orange-light);flex-shrink:0;}
+.header-title{font-family:'DM Serif Display',serif;font-size:20px;color:var(--text-dark);letter-spacing:-.3px;line-height:1.2;}
+.header-sub{font-size:11px;color:var(--text-light);margin-top:2px;display:flex;align-items:center;gap:6px;}
+.header-sub .disc{background:var(--cream-dark);color:var(--text-mid);font-size:10px;font-weight:600;padding:2px 7px;border-radius:4px;letter-spacing:.3px;}
+.header-right{display:flex;align-items:center;gap:10px;}
+
+/* DATE PICKER */
+.date-wrap{position:relative;}
+.date-btn{display:flex;align-items:center;gap:7px;background:var(--orange-light);color:var(--orange-deep);border:none;border-radius:8px;padding:7px 13px;cursor:pointer;font-size:12px;font-weight:600;font-family:'DM Sans',sans-serif;transition:background .15s;}
+.date-btn:hover{background:#fcc488;}
+.date-btn svg{width:13px;height:13px;flex-shrink:0;}
+.date-drop{display:none;position:absolute;right:0;top:calc(100% + 6px);background:var(--white);border:1.5px solid var(--border);border-radius:12px;box-shadow:0 8px 32px rgba(0,0,0,.12);min-width:196px;z-index:200;overflow:hidden;}
+.date-drop.open{display:block;}
+.dd-opt{padding:9px 16px;font-size:12.5px;cursor:pointer;color:var(--text-mid);transition:background .12s;border-bottom:1px solid var(--cream-dark);}
+.dd-opt:last-child{border-bottom:none;}
+.dd-opt:hover{background:var(--cream);}
+.dd-opt.active{color:var(--orange-deep);font-weight:600;background:var(--cream);}
+.cust-wrap{padding:12px 16px;border-top:1.5px solid var(--border);display:none;}
+.cust-wrap.show{display:block;}
+.cust-wrap label{font-size:10.5px;font-weight:600;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px;display:block;margin-bottom:3px;}
+.cust-wrap input[type=date]{width:100%;padding:5px 8px;border:1.5px solid var(--border);border-radius:6px;font-family:'DM Sans',sans-serif;font-size:12px;color:var(--text-dark);background:var(--cream);margin-bottom:8px;}
+.cust-apply{width:100%;background:var(--orange);color:#fff;border:none;border-radius:6px;padding:7px;font-size:12.5px;font-weight:600;cursor:pointer;font-family:'DM Sans',sans-serif;}
+
+/* SYNC */
+.sync-btn{display:flex;align-items:center;gap:6px;background:var(--white);border:1.5px solid var(--border);border-radius:8px;padding:6px 13px;cursor:pointer;font-size:12px;font-weight:500;font-family:'DM Sans',sans-serif;color:var(--text-mid);transition:all .15s;}
+.sync-btn:hover{border-color:var(--orange-mid);color:var(--orange-deep);}
+.sync-btn svg{width:14px;height:14px;}
+.sync-btn.spinning svg{animation:spin .8s linear infinite;}
+@keyframes spin{to{transform:rotate(360deg);}}
+
+/* MAIN */
+.main{padding:24px 36px;max-width:1440px;margin:0 auto;}
+.sec-label{font-size:10px;font-weight:600;letter-spacing:1.5px;text-transform:uppercase;color:var(--text-light);margin-bottom:12px;}
+.sec-heading{font-family:'DM Serif Display',serif;font-size:22px;color:var(--text-dark);letter-spacing:-.3px;margin-bottom:6px;margin-top:8px;display:flex;align-items:center;gap:10px;}
+.sec-heading::after{content:'';flex:1;height:1.5px;background:var(--border);}
+.sec-heading-sub{font-size:11px;color:var(--text-light);margin-bottom:16px;}
+
+/* KPI PRIMARY */
+.kpi-row{display:grid;grid-template-columns:repeat(5,1fr);gap:14px;margin-bottom:14px;}
+.kpi-card{background:var(--white);border:1.5px solid var(--border);border-radius:14px;padding:18px 20px;position:relative;overflow:hidden;transition:transform .2s,box-shadow .2s;}
+.kpi-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px var(--shadow);}
+.kpi-card.hl{background:linear-gradient(135deg,var(--orange),var(--orange-deep));border-color:var(--orange-deep);}
+.kpi-card.hl .kpi-lbl,.kpi-card.hl .kpi-cmp{color:rgba(255,255,255,.85);}
+.kpi-card.hl .kpi-val{color:#fff;}
+.kpi-card.hl .tbadge{background:rgba(255,255,255,.22);color:#fff;}
+.kpi-lbl{font-size:10.5px;font-weight:600;letter-spacing:.8px;text-transform:uppercase;color:var(--text-light);margin-bottom:8px;}
+.kpi-val{font-family:'DM Serif Display',serif;font-size:26px;color:var(--text-dark);line-height:1;margin-bottom:10px;letter-spacing:-.5px;}
+.kpi-foot{display:flex;align-items:center;gap:8px;}
+.tbadge{display:inline-flex;align-items:center;font-size:11px;font-weight:600;padding:3px 7px;border-radius:5px;}
+.tup{background:var(--green-bg);color:var(--green-txt);}
+.tdown{background:var(--red-bg);color:var(--red-txt);}
+.kpi-cmp{font-size:11px;color:var(--text-light);}
+.acc-bar{position:absolute;bottom:0;left:0;height:3px;background:linear-gradient(90deg,var(--orange-light),var(--orange));border-radius:0 0 0 14px;}
+
+/* KPI SECONDARY */
+.kpi-row2{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:28px;}
+.kpi-mini{background:var(--white);border:1.5px solid var(--border);border-radius:10px;padding:12px 14px;display:flex;align-items:center;justify-content:space-between;transition:box-shadow .2s;}
+.kpi-mini:hover{box-shadow:0 4px 14px var(--shadow);}
+.km-lbl{font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--text-light);}
+.km-val{font-size:17px;font-weight:600;color:var(--text-dark);letter-spacing:-.3px;margin-top:2px;}
+.km-icon{width:30px;height:30px;background:var(--orange-light);border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:14px;margin-bottom:4px;}
+
+/* GRIDS */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-bottom:20px;}
+.g32{display:grid;grid-template-columns:1.4fr 1fr;gap:20px;margin-bottom:20px;}
+
+/* CARD */
+.card{background:var(--white);border:1.5px solid var(--border);border-radius:16px;padding:22px 24px;}
+.card-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:8px;}
+.card-ttl{font-family:'DM Serif Display',serif;font-size:17px;color:var(--text-dark);letter-spacing:-.2px;}
+.cbadge{font-size:11px;font-weight:600;color:var(--orange-deep);background:var(--orange-light);padding:4px 10px;border-radius:6px;}
+
+/* MINI TABS */
+.mtabs{display:flex;gap:3px;background:var(--cream-dark);border-radius:7px;padding:3px;}
+.mtab{font-size:11px;font-weight:500;padding:4px 10px;border-radius:5px;cursor:pointer;color:var(--text-mid);border:none;background:transparent;font-family:'DM Sans',sans-serif;transition:all .15s;white-space:nowrap;}
+.mtab.active{background:var(--white);color:var(--orange-deep);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08);}
+
+/* SORT BTN */
+.sort-btn{display:flex;align-items:center;gap:4px;border:1.5px solid var(--border);border-radius:6px;padding:4px 9px;cursor:pointer;font-size:11px;font-weight:600;color:var(--text-mid);background:var(--white);font-family:'DM Sans',sans-serif;transition:all .15s;white-space:nowrap;}
+.sort-btn:hover{border-color:var(--orange-mid);color:var(--orange-deep);}
+.sort-btn svg{width:11px;height:11px;}
+
+/* CHANNEL LIST */
+.ch-list{display:flex;flex-direction:column;gap:11px;}
+.ch-item{display:flex;flex-direction:column;gap:4px;}
+.ch-meta{display:flex;justify-content:space-between;align-items:center;}
+.ch-name{font-size:13px;font-weight:500;color:var(--text-dark);display:flex;align-items:center;gap:7px;}
+.ch-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;}
+.ch-val{font-size:13px;font-weight:600;color:var(--text-dark);}
+.ch-pct{font-size:11.5px;color:var(--text-light);}
+.ch-track{height:6px;background:var(--cream-dark);border-radius:3px;overflow:hidden;}
+.ch-fill{height:100%;border-radius:3px;transition:width .6s cubic-bezier(.4,0,.2,1);}
+
+/* SKU TABLE */
+.sku-tbl{width:100%;border-collapse:collapse;}
+.sku-tbl th{font-size:10.5px;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--text-light);text-align:right;padding:0 8px 10px;border-bottom:1.5px solid var(--border);cursor:pointer;user-select:none;white-space:nowrap;}
+.sku-tbl th:first-child{text-align:left;cursor:default;}
+.sku-tbl th:hover:not(:first-child){color:var(--orange-deep);}
+.sku-tbl th.sort-active{color:var(--orange-deep);}
+.sku-tbl td{padding:9px 8px;font-size:13px;border-bottom:1px solid var(--cream-dark);vertical-align:middle;text-align:right;}
+.sku-tbl td:first-child{text-align:left;}
+.sku-tbl tr:last-child td{border-bottom:none;}
+.srank{display:inline-flex;width:22px;height:22px;border-radius:6px;align-items:center;justify-content:center;font-size:11px;font-weight:700;margin-right:5px;flex-shrink:0;}
+.r1{background:#FEF3C7;color:#92400E;}.r2,.r3,.r4,.r5{background:var(--cream-dark);color:var(--text-mid);}
+.sbar{display:flex;align-items:center;gap:5px;justify-content:flex-end;}
+.strack{width:44px;height:4px;background:var(--cream-dark);border-radius:2px;overflow:hidden;}
+.sfill{height:100%;background:var(--orange-mid);border-radius:2px;}
+.th-inner{display:inline-flex;align-items:center;gap:4px;}
+.th-arrow{font-size:10px;opacity:.5;}
+.th-arrow.on{opacity:1;color:var(--orange-deep);}
+
+/* PRODUCT ANALYSIS */
+.prod-sel{border:1.5px solid var(--border);border-radius:7px;padding:5px 10px;font-family:'DM Sans',sans-serif;font-size:12px;color:var(--text-dark);background:var(--white);cursor:pointer;outline:none;}
+.ps-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:4px;}
+.ps-card{background:var(--cream);border-radius:10px;padding:14px 16px;}
+.ps-lbl{font-size:10px;font-weight:600;letter-spacing:.7px;text-transform:uppercase;color:var(--text-light);margin-bottom:6px;}
+.ps-val{font-family:'DM Serif Display',serif;font-size:22px;color:var(--text-dark);letter-spacing:-.3px;margin-bottom:4px;}
+
+/* CONV BREAKDOWN */
+.conv-filter{display:flex;align-items:center;gap:10px;margin-bottom:16px;}
+.conv-row{display:grid;gap:18px;margin-bottom:18px;}
+.conv-row.cols3{grid-template-columns:1fr 1fr 1fr;}
+.conv-row.cols2{grid-template-columns:1fr 1fr;}
+.conv-section-label{font-size:11px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--text-mid);margin-bottom:10px;margin-top:18px;padding-left:2px;border-left:3px solid var(--orange);padding-left:8px;}
+/* US heatmap tile grid */
+.heatmap-wrap{padding:8px 0;}
+.heatmap-svg{display:block;margin:0 auto;}
+.tile{rx:4;ry:4;cursor:pointer;}
+.tile:hover{opacity:.8;}
+.tile-label{font-size:8px;font-family:'DM Sans',sans-serif;font-weight:600;fill:#1C1410;pointer-events:none;text-anchor:middle;dominant-baseline:middle;}
+.heatmap-legend{display:flex;align-items:center;gap:8px;justify-content:center;margin-top:10px;font-size:11px;color:var(--text-light);}
+.legend-gradient{width:100px;height:8px;border-radius:4px;background:linear-gradient(90deg,#FFF8F0,#FB923C,#EA580C);}
+
+/* Device table */
+.dtbl{width:100%;border-collapse:collapse;margin-top:10px;}
+.dtbl th{font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--text-light);text-align:right;padding:0 5px 7px;border-bottom:1.5px solid var(--border);}
+.dtbl th:first-child{text-align:left;}
+.dtbl td{padding:7px 5px;font-size:12px;border-bottom:1px solid var(--cream-dark);text-align:right;}
+.dtbl td:first-child{text-align:left;}
+.dtbl tr:last-child td{border-bottom:none;}
+.drow{display:flex;align-items:center;gap:6px;}
+
+/* Demo bars */
+.demo-sec{margin-bottom:12px;}
+.demo-sec:last-child{margin-bottom:0;}
+.demo-sec-ttl{font-size:10.5px;font-weight:600;text-transform:uppercase;letter-spacing:.6px;color:var(--text-light);margin-bottom:7px;}
+.dbar-row{display:flex;align-items:center;gap:8px;margin-bottom:6px;}
+.dbar-lbl{font-size:12px;color:var(--text-mid);width:92px;flex-shrink:0;}
+.dbar-track{flex:1;height:8px;background:var(--cream-dark);border-radius:4px;overflow:hidden;}
+.dbar-fill{height:100%;background:var(--orange);border-radius:4px;transition:width .5s;}
+.dbar-val{font-size:12px;font-weight:600;color:var(--text-dark);width:40px;text-align:right;flex-shrink:0;}
+
+/* Geo */
+.geo-tbl{width:100%;border-collapse:collapse;}
+.geo-tbl th{font-size:10px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--text-light);text-align:left;padding:0 8px 8px;border-bottom:1.5px solid var(--border);}
+.geo-tbl th:not(:first-child){text-align:right;}
+.geo-tbl td{padding:8px 8px;font-size:12.5px;border-bottom:1px solid var(--cream-dark);vertical-align:middle;}
+.geo-tbl td:not(:first-child){text-align:right;}
+.geo-tbl tr:last-child td{border-bottom:none;}
+.geo-bar-inline{display:flex;align-items:center;gap:6px;}
+.geo-bi-track{width:50px;height:5px;background:var(--cream-dark);border-radius:3px;overflow:hidden;}
+.geo-bi-fill{height:100%;background:linear-gradient(90deg,var(--orange-light),var(--orange));border-radius:3px;}
+
+/* Donut legend */
+.dleg{margin-top:10px;display:flex;flex-direction:column;gap:6px;}
+.dleg-item{display:flex;align-items:center;justify-content:space-between;font-size:12px;}
+.dleg-l{display:flex;align-items:center;gap:7px;color:var(--text-mid);}
+.dleg-dot{width:8px;height:8px;border-radius:50%;}
+.dleg-v{font-weight:600;color:var(--text-dark);}
+
+/* change indicators */
+.cp{color:var(--green-txt);font-weight:600;font-size:11.5px;}
+.cn{color:var(--red-txt);font-weight:600;font-size:11.5px;}
+.pmini{display:inline-block;width:40px;height:4px;background:var(--cream-dark);border-radius:2px;overflow:hidden;vertical-align:middle;margin-left:4px;}
+.pmini-f{height:100%;background:var(--orange-mid);border-radius:2px;}
+
+/* FOOTER */
+.footer{text-align:center;padding:18px 36px;font-size:11px;color:var(--text-light);border-top:1px solid var(--border);margin-top:8px;}
+
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
+.kpi-card,.kpi-mini,.card{animation:fadeUp .4s ease both;}
+.kpi-row .kpi-card:nth-child(1){animation-delay:.05s;}.kpi-row .kpi-card:nth-child(2){animation-delay:.10s;}
+.kpi-row .kpi-card:nth-child(3){animation-delay:.15s;}.kpi-row .kpi-card:nth-child(4){animation-delay:.20s;}
+.kpi-row .kpi-card:nth-child(5){animation-delay:.25s;}
+</style>
+</head>
+<body>
+
+<div id="toast">✓ <span id="tmsg">Data synced successfully</span></div>
+
+<!-- HEADER -->
+<div class="header">
+  <div class="header-left">
+    <div class="logo-dot"></div>
+    <div>
+      <div class="header-title">Sales Performance Dashboard</div>
+      <div class="header-sub">
+        <span>Shuxin Xue</span>
+        <span class="disc">Work Sample · Simulated data for illustrative purposes only</span>
+      </div>
+    </div>
+  </div>
+  <div class="header-right">
+    <button class="sync-btn" id="syncBtn" onclick="doSync()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><polyline points="23 20 23 14 17 14"/><path d="M20.49 9A9 9 0 0 0 5.64 5.64L1 10m22 4l-4.64 4.36A9 9 0 0 1 3.51 15"/></svg>
+      Sync Data
+    </button>
+    <div class="date-wrap" id="dateWrap">
+      <button class="date-btn" onclick="toggleDrop()">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span id="dlabel">Last 30 Days</span>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><polyline points="6 9 12 15 18 9"/></svg>
+      </button>
+      <div class="date-drop" id="dateDrop">
+        <div class="dd-opt" onclick="pickRange('today','Today')">Today</div>
+        <div class="dd-opt" onclick="pickRange('yesterday','Yesterday')">Yesterday</div>
+        <div class="dd-opt" onclick="pickRange('7d','Last 7 Days')">Last 7 Days</div>
+        <div class="dd-opt active" onclick="pickRange('30d','Last 30 Days')">Last 30 Days</div>
+        <div class="dd-opt" onclick="pickRange('90d','Last 90 Days')">Last 90 Days</div>
+        <div class="dd-opt" onclick="pickRange('thisyear','This Year')">This Year</div>
+        <div class="dd-opt" onclick="pickRange('alltime','All Time')">All Time</div>
+        <div class="dd-opt" onclick="pickRange('custom','Custom')">Custom Range ↗</div>
+        <div class="cust-wrap" id="custWrap">
+          <label>From</label><input type="date" id="cFrom" value="2025-04-02">
+          <label>To</label><input type="date" id="cTo" value="2025-05-02">
+          <button class="cust-apply" onclick="applyCustom()">Apply</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN -->
+<div class="main">
+
+<!-- PRIMARY KPIs -->
+<div class="sec-label">Core Metrics</div>
+<div class="kpi-row">
+  <div class="kpi-card hl">
+    <div class="kpi-lbl">Total Revenue</div>
+    <div class="kpi-val" id="kv-rev">$482,310</div>
+    <div class="kpi-foot"><span class="tbadge tup" id="kb-rev">↑ 18.4%</span><span class="kpi-cmp">vs prev period</span></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-lbl">Orders</div>
+    <div class="kpi-val" id="kv-ord">6,847</div>
+    <div class="kpi-foot"><span class="tbadge tup" id="kb-ord">↑ 12.1%</span><span class="kpi-cmp">vs prev period</span></div>
+    <div class="acc-bar" style="width:65%"></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-lbl">Avg. Order Value</div>
+    <div class="kpi-val" id="kv-aov">$70.45</div>
+    <div class="kpi-foot"><span class="tbadge tup" id="kb-aov">↑ 5.6%</span><span class="kpi-cmp">vs prev period</span></div>
+    <div class="acc-bar" style="width:45%"></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-lbl">CPA</div>
+    <div class="kpi-val" id="kv-cpa">$14.22</div>
+    <div class="kpi-foot"><span class="tbadge tdown" id="kb-cpa">↑ 3.2%</span><span class="kpi-cmp">vs prev period</span></div>
+    <div class="acc-bar" style="width:30%"></div>
+  </div>
+  <div class="kpi-card">
+    <div class="kpi-lbl">ROAS</div>
+    <div class="kpi-val" id="kv-roas">4.95×</div>
+    <div class="kpi-foot"><span class="tbadge tup" id="kb-roas">↑ 9.8%</span><span class="kpi-cmp">vs prev period</span></div>
+    <div class="acc-bar" style="width:80%"></div>
+  </div>
+</div>
+
+<!-- SECONDARY KPIs -->
+<div class="kpi-row2">
+  <div class="kpi-mini">
+    <div><div class="km-lbl">Website Traffic</div><div class="km-val" id="kv-traf">128,450</div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><div class="km-icon">🌐</div><span class="tbadge tup" id="kb-traf" style="font-size:10.5px;padding:2px 7px">↑ 22.3%</span></div>
+  </div>
+  <div class="kpi-mini">
+    <div><div class="km-lbl">CVR</div><div class="km-val" id="kv-cvr">5.33%</div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><div class="km-icon">🎯</div><span class="tbadge tup" id="kb-cvr" style="font-size:10.5px;padding:2px 7px">↑ 1.4pp</span></div>
+  </div>
+  <div class="kpi-mini">
+    <div><div class="km-lbl">Avg. Engagement Time</div><div class="km-val" id="kv-eng">3m 42s</div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><div class="km-icon">⏱</div><span class="tbadge tup" id="kb-eng" style="font-size:10.5px;padding:2px 7px">↑ 8.1%</span></div>
+  </div>
+  <div class="kpi-mini">
+    <div><div class="km-lbl">Add to Cart</div><div class="km-val" id="kv-atc">18,240</div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><div class="km-icon">🛒</div><span class="tbadge tup" id="kb-atc" style="font-size:10.5px;padding:2px 7px">↑ 14.6%</span></div>
+  </div>
+  <div class="kpi-mini">
+    <div><div class="km-lbl">Begin Checkout</div><div class="km-val" id="kv-co">10,820</div></div>
+    <div style="display:flex;flex-direction:column;align-items:flex-end;gap:3px"><div class="km-icon">💳</div><span class="tbadge tup" id="kb-co" style="font-size:10.5px;padding:2px 7px">↑ 11.2%</span></div>
+  </div>
+</div>
+
+<!-- TREND + CHANNEL -->
+<div class="g2">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-ttl">Revenue Trend</div>
+      <div class="mtabs" id="trend-tabs">
+        <button class="mtab active" onclick="switchTrend('daily',this)">Daily</button>
+        <button class="mtab" onclick="switchTrend('weekly',this)">Weekly</button>
+        <button class="mtab" onclick="switchTrend('monthly',this)">Monthly</button>
+      </div>
+    </div>
+    <div style="position:relative;height:240px;width:100%"><canvas id="trendChart"></canvas></div>
+  </div>
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-ttl">Channel Performance</div>
+      <div style="display:flex;gap:6px;align-items:center">
+        <div class="mtabs" id="ch-tabs">
+          <button class="mtab active" onclick="switchCh('revenue',this)">By Revenue</button>
+          <button class="mtab" onclick="switchCh('orders',this)">By Orders</button>
+          <button class="mtab" onclick="switchCh('aov',this)">By AOV</button>
+        </div>
+        <button class="sort-btn" id="ch-sort-btn" onclick="toggleChSort()" title="Toggle sort order">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M7 16V4m0 0L3 8m4-4l4 4"/><path d="M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+          <span id="ch-sort-txt">↓ High–Low</span>
+        </button>
+      </div>
+    </div>
+    <div class="ch-list" id="ch-list"></div>
+  </div>
+</div>
+
+<!-- SKU + PRODUCT ANALYSIS -->
+<div class="g32">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-ttl">Top 5 SKUs</div>
+    </div>
+    <table class="sku-tbl">
+      <thead><tr>
+        <th>Product</th>
+        <th onclick="sortSku('revenue')" id="th-rev"><div class="th-inner">Revenue<span class="th-arrow on" id="arr-rev">↓</span></div></th>
+        <th onclick="sortSku('orders')" id="th-ord"><div class="th-inner">Orders<span class="th-arrow" id="arr-ord">↕</span></div></th>
+        <th onclick="sortSku('aov')"    id="th-aov"><div class="th-inner">AOV<span class="th-arrow" id="arr-aov">↕</span></div></th>
+        <th onclick="sortSku('share')"  id="th-sha"><div class="th-inner">Share<span class="th-arrow" id="arr-sha">↕</span></div></th>
+      </tr></thead>
+      <tbody id="sku-body"></tbody>
+    </table>
+  </div>
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-ttl">Product Analysis</div>
+      <select class="prod-sel" id="prod-sel" onchange="renderProd()">
+        <option value="H001">Women's Health Panel</option>
+        <option value="H002">STI Complete Test</option>
+        <option value="H003">UTI Rapid Test</option>
+        <option value="H004">General Health Panel</option>
+        <option value="H005">Thyroid Function Test</option>
+      </select>
+    </div>
+    <div class="ps-grid" id="prod-grid"></div>
+  </div>
+</div>
+
+<!-- CONVERSION BREAKDOWN -->
+<div class="sec-heading">Conversion Breakdown</div>
+<div class="sec-heading-sub">Filter by product to drill into device, demographic, and geographic performance</div>
+<div class="conv-filter">
+  <span style="font-size:11.5px;font-weight:600;color:var(--text-mid)">Product:</span>
+  <select class="prod-sel" id="conv-sel" onchange="renderConv()">
+    <option value="all">All Products</option>
+    <option value="H001">Women's Health Panel</option>
+    <option value="H002">STI Complete Test</option>
+    <option value="H003">UTI Rapid Test</option>
+    <option value="H004">General Health Panel</option>
+    <option value="H005">Thyroid Function Test</option>
+  </select>
+</div>
+
+<!-- ROW 1: BY DEVICE -->
+<div class="conv-section-label">By Device</div>
+<div class="conv-row cols3" style="margin-bottom:20px">
+  <div class="card">
+    <div class="card-hdr"><div class="card-ttl">Conversions by Device</div></div>
+    <div style="position:relative;height:150px"><canvas id="convDevChart"></canvas></div>
+    <div class="dleg" id="convDevLeg"></div>
+  </div>
+  <div class="card">
+    <div class="card-hdr"><div class="card-ttl">Cost by Device</div></div>
+    <div style="position:relative;height:150px"><canvas id="costDevChart"></canvas></div>
+    <div class="dleg" id="costDevLeg"></div>
+  </div>
+  <div class="card">
+    <div class="card-hdr"><div class="card-ttl">Clicks by Device</div></div>
+    <div style="position:relative;height:150px"><canvas id="clickDevChart"></canvas></div>
+    <div class="dleg" id="clickDevLeg"></div>
+  </div>
+</div>
+
+<!-- ROW 2: BY DEMOGRAPHIC -->
+<div class="conv-section-label">By Demographic</div>
+<div class="conv-row cols3" style="margin-bottom:20px">
+  <div class="card">
+    <div class="card-hdr"><div class="card-ttl">Conversions by Gender</div></div>
+    <div id="demo-gender"></div>
+  </div>
+  <div class="card">
+    <div class="card-hdr"><div class="card-ttl">Conversions by Age</div></div>
+    <div id="demo-age"></div>
+  </div>
+  <div class="card">
+    <div class="card-hdr"><div class="card-ttl">Conversions by Household Income</div></div>
+    <div id="demo-income"></div>
+  </div>
+</div>
+
+<!-- ROW 3: BY GEOGRAPHIC -->
+<div class="conv-section-label">By Geographic</div>
+<div style="margin-bottom:18px">
+  <div class="card">
+    <div class="card-hdr">
+      <div class="card-ttl">Conversions by State — Heatmap</div>
+      <div class="cbadge" id="heatmap-total">Total: 8,647 conv.</div>
+    </div>
+    <div class="heatmap-wrap">
+      <svg id="heatmap-svg" class="heatmap-svg" width="440" height="296"></svg>
+      <div class="heatmap-legend">
+        <span>Low</span><div class="legend-gradient"></div><span>High</span>
+        <span id="heatmap-tooltip" style="margin-left:12px;font-weight:600;color:var(--text-dark);min-width:180px"></span>
+      </div>
+    </div>
+  </div>
+</div>
+<div class="conv-row cols2" style="margin-bottom:28px">
+  <div class="card">
+    <div class="card-hdr"><div class="card-ttl">Conversions by State</div><div class="cbadge">Top 8</div></div>
+    <table class="geo-tbl" id="geo-state"></table>
+  </div>
+  <div class="card">
+    <div class="card-hdr"><div class="card-ttl">Conversions by City</div><div class="cbadge">Top 5</div></div>
+    <table class="geo-tbl" id="geo-city"></table>
+  </div>
+</div>
+
+</div><!-- /main -->
+<div class="footer" id="footer">Last synced: May 2, 2025 &nbsp;·&nbsp; All figures in USD &nbsp;·&nbsp; Simulated data for portfolio demonstration</div>
+
+<script>
+// ═══════════════════════════════════════════════
+// DATA
+// ═══════════════════════════════════════════════
+const KPI = {
+  today:    {rev:'$14,200',   ord:'202',    aov:'$70.30',cpa:'$13.45',roas:'5.28×',rB:'↑ 10.2%',rU:1,oB:'↑ 8.4%',oU:1,aB:'↑ 2.1%',aU:1,cB:'↓ 1.8%',cU:1,roB:'↑ 6.3%',roU:1,
+              traf:'4,210',  cvr:'4.80%',eng:'3m 18s',atc:'612', co:'364',  tB:'↑ 9.2%',tU:1,vB:'↑ 0.6pp',vU:1,eB:'↑ 4.2%',eU:1,aB2:'↑ 7.1%',aU2:1,cB2:'↑ 5.4%',cU2:1},
+  yesterday:{rev:'$12,840',   ord:'183',    aov:'$70.16',cpa:'$13.80',roas:'5.14×',rB:'↑ 6.8%', rU:1,oB:'↑ 4.6%',oU:1,aB:'↑ 1.8%',aU:1,cB:'↓ 0.9%',cU:1,roB:'↑ 4.2%',roU:1,
+              traf:'3,840',  cvr:'4.76%',eng:'3m 24s',atc:'558', co:'328',  tB:'↑ 5.1%',tU:1,vB:'↑ 0.3pp',vU:1,eB:'↑ 2.8%',eU:1,aB2:'↑ 4.8%',aU2:1,cB2:'↑ 3.6%',cU2:1},
+  '7d':     {rev:'$118,240',  ord:'1,682',  aov:'$70.30',cpa:'$13.80',roas:'5.22×',rB:'↑ 21.3%',rU:1,oB:'↑ 15.2%',oU:1,aB:'↑ 5.3%',aU:1,cB:'↓ 2.1%',cU:1,roB:'↑ 12.4%',roU:1,
+              traf:'31,240', cvr:'5.39%',eng:'3m 50s',atc:'4,520',co:'2,680',tB:'↑ 18.4%',tU:1,vB:'↑ 1.1pp',vU:1,eB:'↑ 6.8%',eU:1,aB2:'↑ 12.3%',aU2:1,cB2:'↑ 10.1%',cU2:1},
+  '30d':    {rev:'$482,310',  ord:'6,847',  aov:'$70.45',cpa:'$14.22',roas:'4.95×',rB:'↑ 18.4%',rU:1,oB:'↑ 12.1%',oU:1,aB:'↑ 5.6%',aU:1,cB:'↑ 3.2%',cU:0,roB:'↑ 9.8%',roU:1,
+              traf:'128,450',cvr:'5.33%',eng:'3m 42s',atc:'18,240',co:'10,820',tB:'↑ 22.3%',tU:1,vB:'↑ 1.4pp',vU:1,eB:'↑ 8.1%',eU:1,aB2:'↑ 14.6%',aU2:1,cB2:'↑ 11.2%',cU2:1},
+  '90d':    {rev:'$1,421,000',ord:'20,300', aov:'$70.00',cpa:'$14.80',roas:'4.75×',rB:'↑ 14.2%',rU:1,oB:'↑ 9.8%',oU:1, aB:'↑ 4.1%',aU:1,cB:'↑ 5.1%',cU:0,roB:'↑ 7.2%',roU:1,
+              traf:'384,200',cvr:'5.28%',eng:'3m 36s',atc:'54,800',co:'32,400',tB:'↑ 16.2%',tU:1,vB:'↑ 0.9pp',vU:1,eB:'↑ 5.4%',eU:1,aB2:'↑ 11.8%',aU2:1,cB2:'↑ 9.4%',cU2:1},
+  thisyear: {rev:'$2,108,000',ord:'30,120', aov:'$69.98',cpa:'$15.10',roas:'4.60×',rB:'↑ 16.5%',rU:1,oB:'↑ 11.3%',oU:1,aB:'↑ 4.6%',aU:1,cB:'↑ 6.2%',cU:0,roB:'↑ 8.1%',roU:1,
+              traf:'562,000',cvr:'5.36%',eng:'3m 39s',atc:'80,200',co:'47,600',tB:'↑ 14.8%',tU:1,vB:'↑ 1.2pp',vU:1,eB:'↑ 6.2%',eU:1,aB2:'↑ 13.4%',aU2:1,cB2:'↑ 10.8%',cU2:1},
+  alltime:  {rev:'$8,420,000',ord:'120,450',aov:'$69.90',cpa:'$15.50',roas:'4.42×',rB:'↑ 12.1%',rU:1,oB:'↑ 8.6%',oU:1, aB:'↑ 3.2%',aU:1,cB:'↑ 8.4%',cU:0,roB:'↑ 5.6%',roU:1,
+              traf:'2,140,000',cvr:'5.63%',eng:'3m 54s',atc:'304,000',co:'180,000',tB:'↑ 10.4%',tU:1,vB:'↑ 1.6pp',vU:1,eB:'↑ 7.8%',eU:1,aB2:'↑ 9.8%',aU2:1,cB2:'↑ 8.2%',cU2:1},
+};
+
+const TREND = {
+  daily:{
+    labels:(()=>{const a=[];for(let i=0;i<30;i++){const d=new Date('2025-04-02');d.setDate(d.getDate()+i);a.push(d.toLocaleDateString('en-US',{month:'short',day:'numeric'}));}return a;})(),
+    revenue:[12400,11800,13200,14500,13100,15800,18200,12100,13400,14200,15600,16800,14300,13700,15100,17400,19800,21200,20100,18600,16200,14800,15900,17200,16100,15300,14600,16800,18200,19400]
+  },
+  weekly:{labels:['Week 1','Week 2','Week 3','Week 4','Week 5'],revenue:[71000,84200,97400,82600,86400]},
+  monthly:{labels:['Jan','Feb','Mar','Apr','May (partial)'],revenue:[298000,312000,390000,421000,148000]},
+};
+
+// Trend data keyed by range
+const TREND_BY_RANGE = {
+  today:    {mode:'daily',   labels:['9am','10am','11am','12pm','1pm','2pm','3pm','4pm','5pm','6pm','7pm','8pm'], revenue:[820,1140,1380,1620,890,1050,1280,1540,1820,1420,980,250]},
+  yesterday:{mode:'daily',   labels:['9am','10am','11am','12pm','1pm','2pm','3pm','4pm','5pm','6pm','7pm','8pm'], revenue:[740,1020,1260,1480,820,980,1160,1340,1580,1280,840,220]},
+  '7d':     {mode:'weekly',  labels:['Mon','Tue','Wed','Thu','Fri','Sat','Sun'], revenue:[14200,16800,18400,17200,19600,22400,9640]},
+  '30d':    {mode:'daily',   labels:TREND.daily.labels, revenue:TREND.daily.revenue},
+  '90d':    {mode:'weekly',  labels:['W1','W2','W3','W4','W5','W6','W7','W8','W9','W10','W11','W12','W13'], revenue:[82000,96000,88000,104000,118000,92000,108000,124000,116000,128000,140000,132000,142000]},
+  thisyear: {mode:'monthly', labels:['Jan','Feb','Mar','Apr','May (partial)'], revenue:[298000,312000,390000,421000,148000]},
+  alltime:  {mode:'monthly', labels:['2022 Q1','Q2','Q3','Q4','2023 Q1','Q2','Q3','Q4','2024 Q1','Q2','Q3','Q4','2025 Q1'], revenue:[480000,620000,740000,860000,940000,1080000,1240000,1380000,1520000,1680000,1840000,1960000,2100000]},
+};
+
+const CHANNELS = [
+  {name:'Paid Social', color:'#F97316', revenue:168820,orders:2408,aov:70.10},
+  {name:'Paid Search', color:'#FB923C', revenue:120580,orders:1722,aov:70.02},
+  {name:'Organic',     color:'#FED7AA', revenue:96460, orders:1378,aov:70.00},
+  {name:'Email',       color:'#A8845F', revenue:72350, orders:1033,aov:70.04},
+  {name:'Direct',      color:'#E2C9B0', revenue:24100, orders:306, aov:78.76},
+];
+
+const SKUS = [
+  {id:'H001',name:"Women's Health Panel",code:'SKU-H001',revenue:142400,orders:1780,aov:80.00,share:29.5},
+  {id:'H002',name:'STI Complete Test',   code:'SKU-H002',revenue:98200, orders:2180,aov:45.05,share:20.4},
+  {id:'H003',name:'UTI Rapid Test',      code:'SKU-H003',revenue:76800, orders:2560,aov:30.00,share:15.9},
+  {id:'H004',name:'General Health Panel',code:'SKU-H004',revenue:64400, orders:920, aov:70.00,share:13.3},
+  {id:'H005',name:'Thyroid Function Test',code:'SKU-H005',revenue:52800,orders:880, aov:60.00,share:10.9},
+];
+
+const PROD_A = {
+  H001:{clicks:28400,revenue:142400,share:29.5,orders:1780,cC:'+20%',cR:'+24%',cS:'+2.1pp',cO:'+18%'},
+  H002:{clicks:42600,revenue:98200, share:20.4,orders:2180,cC:'+31%',cR:'+16%',cS:'+0.8pp',cO:'+22%'},
+  H003:{clicks:51200,revenue:76800, share:15.9,orders:2560,cC:'+38%',cR:'+11%',cS:'-0.3pp',cO:'+28%'},
+  H004:{clicks:18400,revenue:64400, share:13.3,orders:920, cC:'+12%',cR:'+8%', cS:'-0.5pp',cO:'+6%'},
+  H005:{clicks:17600,revenue:52800, share:10.9,orders:880, cC:'+24%',cR:'+19%',cS:'+1.4pp',cO:'+14%'},
+};
+
+const CONV_DATA = {
+  all:{
+    device:[
+      {name:'Mobile', color:'#F97316',conv:4268,convPct:62,cost:42680,costPct:58,clicks:82000,clickPct:64},
+      {name:'Desktop',color:'#FED7AA',conv:2202,convPct:31,cost:28600,costPct:39,clicks:39000,clickPct:30},
+      {name:'Tablet', color:'#E2C9B0',conv:377, convPct:7, cost:2200, costPct:3, clicks:7000, clickPct:6},
+    ],
+    gender:[{l:'Female',v:5842,p:68},{l:'Male',v:2190,p:25},{l:'Undetermined',v:615,p:7}],
+    age:[{l:'18–24',v:1242,p:14},{l:'25–34',v:3108,p:36},{l:'35–44',v:2244,p:26},{l:'45–54',v:1242,p:14},{l:'55+',v:867,p:10}],
+    income:[{l:'<$25K',v:436,p:5},{l:'$25–50K',v:1415,p:16},{l:'$50–75K',v:2101,p:24},{l:'$75–100K',v:2630,p:30},{l:'>$100K',v:2065,p:24},{l:'Unknown',v:22,p:1}],
+    state:[
+      {name:'California',conv:1842,rate:'6.1%',pct:100},{name:'New York',conv:1436,rate:'5.8%',pct:78},
+      {name:'Texas',conv:1068,rate:'5.4%',pct:58},{name:'Florida',conv:810,rate:'5.2%',pct:44},
+      {name:'Washington',conv:624,rate:'5.7%',pct:34},{name:'Illinois',conv:516,rate:'5.3%',pct:28},
+      {name:'Massachusetts',conv:428,rate:'6.0%',pct:23},{name:'Georgia',conv:362,rate:'5.1%',pct:20},
+    ],
+    city:[
+      {name:'Los Angeles, CA',conv:842,rate:'6.4%',pct:100},{name:'New York City, NY',conv:714,rate:'6.0%',pct:85},
+      {name:'San Francisco, CA',conv:586,rate:'6.8%',pct:70},{name:'Houston, TX',conv:468,rate:'5.6%',pct:56},
+      {name:'Seattle, WA',conv:412,rate:'5.9%',pct:49},
+    ]
+  },
+  H001:{
+    device:[
+      {name:'Mobile', color:'#F97316',conv:1068,convPct:60,cost:14980,costPct:56,clicks:18200,clickPct:62},
+      {name:'Desktop',color:'#FED7AA',conv:498, convPct:28,cost:10800,costPct:40,clicks:7400, clickPct:25},
+      {name:'Tablet', color:'#E2C9B0',conv:214, convPct:12,cost:1080, costPct:4, clicks:2800, clickPct:13},
+    ],
+    gender:[{l:'Female',v:1562,p:88},{l:'Male',v:142,p:8},{l:'Undetermined',v:76,p:4}],
+    age:[{l:'18–24',v:267,p:15},{l:'25–34',v:676,p:38},{l:'35–44',v:534,p:30},{l:'45–54',v:214,p:12},{l:'55+',v:89,p:5}],
+    income:[{l:'<$25K',v:89,p:5},{l:'$25–50K',v:214,p:12},{l:'$50–75K',v:445,p:25},{l:'$75–100K',v:623,p:35},{l:'>$100K',v:374,p:21},{l:'Unknown',v:36,p:2}],
+    state:[
+      {name:'California',conv:427,rate:'6.8%',pct:100},{name:'New York',conv:338,rate:'6.4%',pct:79},
+      {name:'Texas',conv:249,rate:'6.1%',pct:58},{name:'Florida',conv:178,rate:'5.9%',pct:42},
+      {name:'Washington',conv:142,rate:'6.3%',pct:33},{name:'Illinois',conv:116,rate:'6.0%',pct:27},
+      {name:'Massachusetts',conv:98,rate:'6.6%',pct:23},{name:'Georgia',conv:82,rate:'5.8%',pct:19},
+    ],
+    city:[
+      {name:'Los Angeles, CA',conv:196,rate:'7.1%',pct:100},{name:'New York City, NY',conv:168,rate:'6.6%',pct:86},
+      {name:'San Francisco, CA',conv:142,rate:'7.4%',pct:72},{name:'Houston, TX',conv:109,rate:'6.2%',pct:56},
+      {name:'Seattle, WA',conv:96,rate:'6.5%',pct:49},
+    ]
+  },
+  H002:{
+    device:[
+      {name:'Mobile', color:'#F97316',conv:1396,convPct:62,cost:11840,costPct:54,clicks:27100,clickPct:65},
+      {name:'Desktop',color:'#FED7AA',conv:632, convPct:28,cost:8960, costPct:41,clicks:11800,clickPct:28},
+      {name:'Tablet', color:'#E2C9B0',conv:152, convPct:7, cost:1080, costPct:5, clicks:3700, clickPct:7},
+    ],
+    gender:[{l:'Female',v:1310,p:60},{l:'Male',v:742,p:34},{l:'Undetermined',v:128,p:6}],
+    age:[{l:'18–24',v:545,p:25},{l:'25–34',v:763,p:35},{l:'35–44',v:436,p:20},{l:'45–54',v:218,p:10},{l:'55+',v:218,p:10}],
+    income:[{l:'<$25K',v:218,p:10},{l:'$25–50K',v:436,p:20},{l:'$50–75K',v:545,p:25},{l:'$75–100K',v:545,p:25},{l:'>$100K',v:392,p:18},{l:'Unknown',v:44,p:2}],
+    state:[
+      {name:'California',conv:524,rate:'5.4%',pct:100},{name:'New York',conv:393,rate:'5.1%',pct:75},
+      {name:'Texas',conv:305,rate:'4.8%',pct:58},{name:'Florida',conv:218,rate:'5.0%',pct:42},
+      {name:'Washington',conv:175,rate:'5.2%',pct:33},{name:'Illinois',conv:140,rate:'4.9%',pct:27},
+      {name:'Massachusetts',conv:118,rate:'5.3%',pct:23},{name:'Georgia',conv:96,rate:'4.7%',pct:18},
+    ],
+    city:[
+      {name:'Los Angeles, CA',conv:240,rate:'5.6%',pct:100},{name:'New York City, NY',conv:196,rate:'5.2%',pct:82},
+      {name:'San Francisco, CA',conv:162,rate:'5.8%',pct:68},{name:'Houston, TX',conv:134,rate:'4.9%',pct:56},
+      {name:'Seattle, WA',conv:108,rate:'5.4%',pct:45},
+    ]
+  },
+  H003:{
+    device:[
+      {name:'Mobile', color:'#F97316',conv:1820,convPct:68,cost:9840,costPct:60,clicks:34800,clickPct:68},
+      {name:'Desktop',color:'#FED7AA',conv:612, convPct:23,cost:5820,costPct:36,clicks:13300,clickPct:26},
+      {name:'Tablet', color:'#E2C9B0',conv:128, convPct:5, cost:540, costPct:3, clicks:3100, clickPct:6},
+    ],
+    gender:[{l:'Female',v:1638,p:64},{l:'Male',v:742,p:29},{l:'Undetermined',v:180,p:7}],
+    age:[{l:'18–24',v:563,p:22},{l:'25–34',v:742,p:29},{l:'35–44',v:614,p:24},{l:'45–54',v:384,p:15},{l:'55+',v:257,p:10}],
+    income:[{l:'<$25K',v:384,p:15},{l:'$25–50K',v:563,p:22},{l:'$50–75K',v:640,p:25},{l:'$75–100K',v:537,p:21},{l:'>$100K',v:358,p:14},{l:'Unknown',v:78,p:3}],
+    state:[
+      {name:'California',conv:614,rate:'5.6%',pct:100},{name:'New York',conv:486,rate:'5.2%',pct:79},
+      {name:'Texas',conv:358,rate:'4.9%',pct:58},{name:'Florida',conv:281,rate:'5.1%',pct:46},
+      {name:'Washington',conv:204,rate:'5.3%',pct:33},{name:'Illinois',conv:168,rate:'5.0%',pct:27},
+      {name:'Massachusetts',conv:142,rate:'5.4%',pct:23},{name:'Georgia',conv:114,rate:'4.8%',pct:19},
+    ],
+    city:[
+      {name:'Los Angeles, CA',conv:282,rate:'5.8%',pct:100},{name:'New York City, NY',conv:241,rate:'5.4%',pct:85},
+      {name:'San Francisco, CA',conv:198,rate:'6.1%',pct:70},{name:'Houston, TX',conv:157,rate:'5.0%',pct:56},
+      {name:'Seattle, WA',conv:128,rate:'5.5%',pct:45},
+    ]
+  },
+  H004:{
+    device:[
+      {name:'Mobile', color:'#F97316',conv:534,convPct:58,cost:8120,costPct:52,clicks:10700,clickPct:56},
+      {name:'Desktop',color:'#FED7AA',conv:331,convPct:36,cost:6480,costPct:42,clicks:6300, clickPct:33},
+      {name:'Tablet', color:'#E2C9B0',conv:55, convPct:6, cost:840, costPct:5, clicks:1400, clickPct:7},
+    ],
+    gender:[{l:'Female',v:552,p:60},{l:'Male',v:322,p:35},{l:'Undetermined',v:46,p:5}],
+    age:[{l:'18–24',v:92,p:10},{l:'25–34',v:248,p:27},{l:'35–44',v:230,p:25},{l:'45–54',v:184,p:20},{l:'55+',v:166,p:18}],
+    income:[{l:'<$25K',v:46,p:5},{l:'$25–50K',v:138,p:15},{l:'$50–75K',v:212,p:23},{l:'$75–100K',v:276,p:30},{l:'>$100K',v:221,p:24},{l:'Unknown',v:27,p:3}],
+    state:[
+      {name:'California',conv:221,rate:'5.4%',pct:100},{name:'New York',conv:175,rate:'5.1%',pct:79},
+      {name:'Texas',conv:129,rate:'4.8%',pct:58},{name:'Florida',conv:101,rate:'4.6%',pct:46},
+      {name:'Washington',conv:82,rate:'5.0%',pct:37},{name:'Illinois',conv:68,rate:'4.9%',pct:31},
+      {name:'Massachusetts',conv:58,rate:'5.2%',pct:26},{name:'Georgia',conv:48,rate:'4.5%',pct:22},
+    ],
+    city:[
+      {name:'Los Angeles, CA',conv:101,rate:'5.6%',pct:100},{name:'New York City, NY',conv:87,rate:'5.2%',pct:86},
+      {name:'San Francisco, CA',conv:72,rate:'5.9%',pct:71},{name:'Houston, TX',conv:56,rate:'4.9%',pct:55},
+      {name:'Seattle, WA',conv:46,rate:'5.1%',pct:46},
+    ]
+  },
+  H005:{
+    device:[
+      {name:'Mobile', color:'#F97316',conv:484,convPct:55,cost:7840,costPct:50,clicks:9700, clickPct:55},
+      {name:'Desktop',color:'#FED7AA',conv:358,convPct:41,cost:7200,costPct:46,clicks:6500, clickPct:37},
+      {name:'Tablet', color:'#E2C9B0',conv:38, convPct:4, cost:560, costPct:4, clicks:1400, clickPct:8},
+    ],
+    gender:[{l:'Female',v:462,p:53},{l:'Male',v:352,p:40},{l:'Undetermined',v:66,p:7}],
+    age:[{l:'18–24',v:88,p:10},{l:'25–34',v:220,p:25},{l:'35–44',v:220,p:25},{l:'45–54',v:220,p:25},{l:'55+',v:132,p:15}],
+    income:[{l:'<$25K',v:44,p:5},{l:'$25–50K',v:132,p:15},{l:'$50–75K',v:176,p:20},{l:'$75–100K',v:264,p:30},{l:'>$100K',v:264,p:30},{l:'Unknown',v:0,p:0}],
+    state:[
+      {name:'California',conv:213,rate:'5.2%',pct:100},{name:'New York',conv:168,rate:'4.9%',pct:79},
+      {name:'Texas',conv:124,rate:'4.6%',pct:58},{name:'Florida',conv:95,rate:'4.4%',pct:45},
+      {name:'Washington',conv:74,rate:'4.8%',pct:35},{name:'Illinois',conv:62,rate:'4.6%',pct:29},
+      {name:'Massachusetts',conv:52,rate:'5.0%',pct:24},{name:'Georgia',conv:44,rate:'4.3%',pct:21},
+    ],
+    city:[
+      {name:'Los Angeles, CA',conv:98,rate:'5.4%',pct:100},{name:'New York City, NY',conv:83,rate:'5.0%',pct:85},
+      {name:'San Francisco, CA',conv:68,rate:'5.6%',pct:69},{name:'Houston, TX',conv:54,rate:'4.7%',pct:55},
+      {name:'Seattle, WA',conv:42,rate:'4.9%',pct:43},
+    ]
+  },
+};
+
+// ═══════════════════════════════════════════════
+// SCALE FACTORS (relative to 30d baseline)
+// ═══════════════════════════════════════════════
+const RANGE_SCALE = {
+  today:0.0294, yesterday:0.0266, '7d':0.245, '30d':1.0,
+  '90d':2.946, thisyear:4.370, alltime:17.46
+};
+function getScale(){return RANGE_SCALE[curRange]||1;}
+
+// Base state conversions (30d, all products)
+const STATE_CONV_BASE = {
+  CA:1842,NY:1436,TX:1068,FL:810,WA:624,IL:516,MA:428,GA:362,
+  PA:310,OH:280,NC:265,VA:248,CO:230,AZ:215,NJ:198,TN:182,
+  MI:176,MN:165,OR:158,MD:148,SC:138,CT:128,IN:120,WI:112,
+  MO:105,AL:95,LA:88,UT:82,NV:78,KY:72,IA:65,OK:58,
+  AR:52,MS:46,KS:42,NE:38,NM:32,ID:28,ME:25,NH:22,
+  RI:20,MT:18,SD:15,ND:12,WY:10,DE:18,VT:12,WV:15,
+  AK:8,HI:14,DC:32
+};
+
+// Tile grid layout [abbr, row, col]
+const TILES=[
+  ['ME',0,10],
+  ['WA',1,0],['MT',1,1],['ND',1,2],['MN',1,3],['VT',1,9],['NH',1,10],
+  ['OR',2,0],['ID',2,1],['SD',2,2],['WI',2,3],['MI',2,4],['NY',2,8],['MA',2,9],['RI',2,10],
+  ['CA',3,0],['NV',3,1],['WY',3,2],['NE',3,3],['IA',3,4],['IL',3,5],['IN',3,6],['OH',3,7],['PA',3,8],['NJ',3,9],['CT',3,10],
+  ['UT',4,1],['CO',4,2],['KS',4,3],['MO',4,4],['KY',4,5],['WV',4,6],['VA',4,7],['MD',4,8],['DE',4,9],
+  ['AZ',5,1],['NM',5,2],['OK',5,3],['AR',5,4],['TN',5,5],['NC',5,6],['SC',5,7],
+  ['TX',6,2],['LA',6,3],['MS',6,4],['AL',6,5],['GA',6,6],
+  ['FL',7,6],
+  ['AK',8,0],['HI',8,2],
+];
+
+// ═══════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════
+let curRange = '30d';
+let curChSort = 'revenue';
+let chAsc = false;
+let curSkuSort = 'revenue';
+let skuAsc = false;
+let trendChartInst = null;
+let convDevChartInst = null;
+let costDevChartInst = null;
+let clickDevChartInst = null;
+
+// ═══════════════════════════════════════════════
+// DATE PICKER
+// ═══════════════════════════════════════════════
+function toggleDrop(){document.getElementById('dateDrop').classList.toggle('open');}
+document.addEventListener('click',e=>{if(!document.getElementById('dateWrap').contains(e.target))document.getElementById('dateDrop').classList.remove('open');});
+function pickRange(range,label){
+  document.querySelectorAll('.dd-opt').forEach(o=>o.classList.remove('active'));
+  event.target.classList.add('active');
+  document.getElementById('dlabel').textContent=label;
+  const cw=document.getElementById('custWrap');
+  if(range==='custom'){cw.classList.add('show');return;}
+  cw.classList.remove('show');
+  document.getElementById('dateDrop').classList.remove('open');
+  curRange=range;
+  updateAll(range);
+}
+function applyCustom(){
+  const f=document.getElementById('cFrom').value,t=document.getElementById('cTo').value;
+  if(f&&t){
+    const fmt=s=>new Date(s).toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+    document.getElementById('dlabel').textContent=fmt(f)+' — '+fmt(t);
+    document.getElementById('dateDrop').classList.remove('open');
+    document.getElementById('custWrap').classList.remove('show');
+    curRange='30d';updateAll('30d');
+  }
+}
+
+// ═══════════════════════════════════════════════
+// SYNC
+// ═══════════════════════════════════════════════
+function doSync(){
+  const b=document.getElementById('syncBtn');
+  b.classList.add('spinning');b.disabled=true;
+  setTimeout(()=>{
+    b.classList.remove('spinning');b.disabled=false;
+    const n=new Date();
+    document.getElementById('footer').innerHTML='Last synced: '+n.toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'})+' &nbsp;·&nbsp; All figures in USD &nbsp;·&nbsp; Simulated data for portfolio demonstration';
+    toast('Data synced successfully');
+  },1800);
+}
+function toast(msg){
+  const t=document.getElementById('toast');
+  document.getElementById('tmsg').textContent=msg;
+  t.classList.add('show');
+  setTimeout(()=>t.classList.remove('show'),3000);
+}
+
+// ═══════════════════════════════════════════════
+// UPDATE ALL ON RANGE CHANGE
+// ═══════════════════════════════════════════════
+function updateAll(range){
+  updateKpis(range);
+  updateTrendChart(range);
+  renderChannels();
+  renderSkus();
+  renderProd();
+  renderConv();
+  renderHeatmap();
+}
+
+function updateKpis(range){
+  const d=KPI[range]||KPI['30d'];
+  set('kv-rev',d.rev); badge('kb-rev',d.rB,d.rU);
+  set('kv-ord',d.ord); badge('kb-ord',d.oB,d.oU);
+  set('kv-aov',d.aov); badge('kb-aov',d.aB,d.aU);
+  set('kv-cpa',d.cpa); badge('kb-cpa',d.cB,d.cU);
+  set('kv-roas',d.roas);badge('kb-roas',d.roB,d.roU);
+  set('kv-traf',d.traf);set('kv-cvr',d.cvr);set('kv-eng',d.eng);set('kv-atc',d.atc);set('kv-co',d.co);
+  badgeEl('kb-traf',d.tB,d.tU);badgeEl('kb-cvr',d.vB,d.vU);
+  badgeEl('kb-eng',d.eB,d.eU);badgeEl('kb-atc',d.aB2,d.aU2);badgeEl('kb-co',d.cB2,d.cU2);
+}
+function set(id,v){const e=document.getElementById(id);if(e)e.textContent=v;}
+function badge(id,txt,isUp){const e=document.getElementById(id);if(!e)return;e.textContent=txt;e.className='tbadge '+(isUp?'tup':'tdown');}
+function badgeEl(id,txt,isUp){
+  const e=document.getElementById(id);if(!e)return;
+  e.textContent=txt;e.className='tbadge '+(isUp?'tup':'tdown');
+  e.style.fontSize='10.5px';e.style.padding='2px 7px';
+}
+
+// ═══════════════════════════════════════════════
+// TREND CHART
+// ═══════════════════════════════════════════════
+const datalabelPlugin={
+  id:'dlPlugin',
+  afterDatasetsDraw(chart){
+    const n=chart.data.labels.length;
+    if(n>12)return;
+    const{ctx}=chart;
+    chart.data.datasets.forEach((ds,i)=>{
+      chart.getDatasetMeta(i).data.forEach((pt,j)=>{
+        const v=ds.data[j];
+        const lbl=v>=1000000?'$'+(v/1000000).toFixed(1)+'M':v>=1000?'$'+(v/1000).toFixed(0)+'k':'$'+v;
+        ctx.save();ctx.font='600 10px "DM Sans",sans-serif';ctx.fillStyle='#6B4F3A';ctx.textAlign='center';
+        ctx.fillText(lbl,pt.x,pt.y-9);ctx.restore();
+      });
+    });
+  }
+};
+
+function initTrend(){
+  const canvas=document.getElementById('trendChart');
+  const ctx=canvas.getContext('2d');
+  const g=ctx.createLinearGradient(0,0,0,240);
+  g.addColorStop(0,'rgba(249,115,22,.2)');g.addColorStop(1,'rgba(249,115,22,0)');
+  const d=TREND_BY_RANGE['30d'];
+  trendChartInst=new Chart(ctx,{
+    type:'line',plugins:[datalabelPlugin],
+    data:{labels:d.labels,datasets:[{
+      data:d.revenue,borderColor:'#F97316',borderWidth:2.5,
+      backgroundColor:g,fill:true,tension:0.4,
+      pointRadius:3,pointBackgroundColor:'#F97316',
+      pointBorderColor:'#FFF8F0',pointBorderWidth:2,
+      pointHoverRadius:6,pointHoverBackgroundColor:'#F97316',
+    }]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      interaction:{mode:'index',intersect:false},
+      plugins:{legend:{display:false},tooltip:{
+        backgroundColor:'#1C1410',titleColor:'#FED7AA',bodyColor:'#FFF8F0',
+        padding:12,cornerRadius:10,displayColors:false,
+        titleFont:{size:12,weight:'600'},
+        bodyFont:{size:13,weight:'600'},
+        callbacks:{
+          title:c=>c[0].label,
+          label:c=>'Revenue: $'+c.parsed.y.toLocaleString()
+        }
+      }},
+      scales:{
+        x:{grid:{display:false},ticks:{color:'#A8845F',font:{size:10.5},maxTicksLimit:10}},
+        y:{grid:{color:'#F5EDE0'},ticks:{color:'#A8845F',font:{size:10.5},callback:v=>v>=1e6?'$'+(v/1e6).toFixed(1)+'M':v>=1000?'$'+(v/1000).toFixed(0)+'k':'$'+v}}
+      }
+    }
+  });
+}
+
+function switchTrend(mode,el){
+  document.querySelectorAll('#trend-tabs .mtab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');
+  const d=TREND[mode];
+  if(!d||!trendChartInst)return;
+  trendChartInst.data.labels=d.labels;
+  trendChartInst.data.datasets[0].data=d.revenue;
+  trendChartInst.data.datasets[0].pointRadius=d.revenue.length>15?2:4;
+  trendChartInst.update();
+}
+
+function updateTrendChart(range){
+  if(!trendChartInst)return;
+  const d=TREND_BY_RANGE[range]||TREND_BY_RANGE['30d'];
+  trendChartInst.data.labels=d.labels;
+  trendChartInst.data.datasets[0].data=d.revenue;
+  trendChartInst.data.datasets[0].pointRadius=d.revenue.length>15?2:4;
+  trendChartInst.update();
+  // sync trend tab active state
+  document.querySelectorAll('#trend-tabs .mtab').forEach(t=>t.classList.remove('active'));
+  const modeMap={today:'daily',yesterday:'daily','7d':'weekly','30d':'daily','90d':'weekly',thisyear:'monthly',alltime:'monthly'};
+  const m=modeMap[range]||'daily';
+  const tabs=document.querySelectorAll('#trend-tabs .mtab');
+  const modeIdx={daily:0,weekly:1,monthly:2};
+  if(tabs[modeIdx[m]])tabs[modeIdx[m]].classList.add('active');
+}
+
+// ═══════════════════════════════════════════════
+// CHANNEL PERFORMANCE
+// ═══════════════════════════════════════════════
+function switchCh(sort,el){
+  document.querySelectorAll('#ch-tabs .mtab').forEach(t=>t.classList.remove('active'));
+  el.classList.add('active');curChSort=sort;renderChannels();
+}
+function toggleChSort(){
+  chAsc=!chAsc;
+  document.getElementById('ch-sort-txt').textContent=chAsc?'↑ Low–High':'↓ High–Low';
+  renderChannels();
+}
+function renderChannels(){
+  const f=getScale();
+  const s=curChSort;
+  const scaled=CHANNELS.map(c=>({...c,revenue:Math.round(c.revenue*f),orders:Math.round(c.orders*f)}));
+  const sorted=[...scaled].sort((a,b)=>chAsc?a[s]-b[s]:b[s]-a[s]);
+  const maxV=Math.max(...scaled.map(c=>c[s]));
+  const total=scaled.reduce((t,c)=>t+c[s],0);
+  const fmt=v=>s==='aov'?'$'+v.toFixed(2):s==='revenue'?'$'+v.toLocaleString():v.toLocaleString();
+  const pct=v=>Math.round(v/total*100);
+  document.getElementById('ch-list').innerHTML=sorted.map(c=>`
+    <div class="ch-item">
+      <div class="ch-meta">
+        <span class="ch-name"><span class="ch-dot" style="background:${c.color}"></span>${c.name}</span>
+        <div style="display:flex;gap:10px;align-items:center"><span class="ch-val">${fmt(c[s])}</span><span style="font-size:11.5px;color:var(--text-light)">${pct(c[s])}%</span></div>
+      </div>
+      <div class="ch-track"><div class="ch-fill" style="width:${Math.round(c[s]/maxV*100)}%;background:${c.color}"></div></div>
+    </div>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+// SKU TABLE
+// ═══════════════════════════════════════════════
+function sortSku(col){
+  if(curSkuSort===col){skuAsc=!skuAsc;}else{curSkuSort=col;skuAsc=false;}
+  renderSkus();
+}
+function renderSkus(){
+  const f=getScale();
+  const scaled=SKUS.map(sk=>({...sk,revenue:Math.round(sk.revenue*f),orders:Math.round(sk.orders*f)}));
+  const s=curSkuSort;
+  const sorted=[...scaled].sort((a,b)=>skuAsc?a[s]-b[s]:b[s]-a[s]);
+  const rk=['r1','r2','r3','r4','r5'];
+  // update arrows
+  ['revenue','orders','aov','share'].forEach(c=>{
+    const el=document.getElementById('arr-'+c.replace('revenue','rev').replace('orders','ord').replace('share','sha'));
+    if(!el)return;
+    if(c===s){el.textContent=skuAsc?'↑':'↓';el.className='th-arrow on';}
+    else{el.textContent='↕';el.className='th-arrow';}
+  });
+  // active header
+  ['th-rev','th-ord','th-aov','th-sha'].forEach(id=>{
+    const e=document.getElementById(id);if(e)e.classList.remove('sort-active');
+  });
+  const activeMap={revenue:'th-rev',orders:'th-ord',aov:'th-aov',share:'th-sha'};
+  const ae=document.getElementById(activeMap[s]);if(ae)ae.classList.add('sort-active');
+
+  const maxR=Math.max(...scaled.map(x=>x.revenue));
+  document.getElementById('sku-body').innerHTML=sorted.map((sk,i)=>`
+    <tr>
+      <td style="min-width:155px"><span class="srank ${rk[i]}">${i+1}</span><span style="font-weight:500">${sk.name}</span><br><span style="font-size:11px;color:var(--text-light);margin-left:29px">${sk.code}</span></td>
+      <td style="font-weight:600">$${sk.revenue.toLocaleString()}</td>
+      <td>${sk.orders.toLocaleString()}</td>
+      <td>$${sk.aov.toFixed(2)}</td>
+      <td><div class="sbar"><div class="strack"><div class="sfill" style="width:${Math.round(sk.share/29.5*100)}%"></div></div><span style="font-size:11px;color:var(--text-mid)">${sk.share}%</span></div></td>
+    </tr>`).join('');
+}
+
+// ═══════════════════════════════════════════════
+// PRODUCT ANALYSIS
+// ═══════════════════════════════════════════════
+function renderProd(){
+  const f=getScale();
+  const id=document.getElementById('prod-sel').value;
+  const d=PROD_A[id];
+  const pos=v=>!v.startsWith('-');
+  const tr=v=>`<span style="font-size:11px;color:${pos(v)?'var(--green-txt)':'var(--red-txt)'};font-weight:600">${v} vs prev</span>`;
+  document.getElementById('prod-grid').innerHTML=`
+    <div class="ps-card"><div class="ps-lbl">Website Clicks</div><div class="ps-val">${Math.round(d.clicks*f).toLocaleString()}</div>${tr(d.cC)}</div>
+    <div class="ps-card"><div class="ps-lbl">Revenue</div><div class="ps-val">$${Math.round(d.revenue*f).toLocaleString()}</div>${tr(d.cR)}</div>
+    <div class="ps-card"><div class="ps-lbl">Revenue Share</div><div class="ps-val">${d.share}%</div>${tr(d.cS)}</div>
+    <div class="ps-card"><div class="ps-lbl">Orders</div><div class="ps-val">${Math.round(d.orders*f).toLocaleString()}</div>${tr(d.cO)}</div>`;
+}
+
+// ═══════════════════════════════════════════════
+// CONVERSION BREAKDOWN
+// ═══════════════════════════════════════════════
+function renderConv(){
+  const f=getScale();
+  const id=document.getElementById('conv-sel').value;
+  const base=CONV_DATA[id]||CONV_DATA.all;
+  // Scale absolute numbers; keep percentages the same
+  const scaleDevices=base.device.map(d=>({...d,
+    conv:Math.round(d.conv*f), cost:Math.round(d.cost*f), clicks:Math.round(d.clicks*f)
+  }));
+  const scaleDemos=(arr)=>arr.map(x=>({...x,v:Math.round(x.v*f)}));
+  const scaleGeo=(arr)=>arr.map(x=>({...x,conv:Math.round(x.conv*f)}));
+  renderDeviceRow(scaleDevices);
+  renderDemoRow(scaleDemos(base.gender),scaleDemos(base.age),scaleDemos(base.income));
+  renderGeoRow(scaleGeo(base.state),scaleGeo(base.city));
+}
+
+function makeDonut(canvasId,legId,items,valKey,labelKey,fmtFn){
+  const inst=window[canvasId+'_inst'];
+  if(inst)inst.destroy();
+  const ctx=document.getElementById(canvasId).getContext('2d');
+  window[canvasId+'_inst']=new Chart(ctx,{
+    type:'doughnut',
+    data:{labels:items.map(x=>x.name),datasets:[{data:items.map(x=>x[valKey]),backgroundColor:items.map(x=>x.color),borderColor:'#FFFFFF',borderWidth:3,hoverOffset:6}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'68%',plugins:{legend:{display:false},tooltip:{backgroundColor:'#1C1410',titleColor:'#FED7AA',bodyColor:'#FFF8F0',padding:10,cornerRadius:8,displayColors:false,callbacks:{label:c=>fmtFn(c.parsed)}}}}
+  });
+  document.getElementById(legId).innerHTML=items.map(x=>`
+    <div class="dleg-item"><span class="dleg-l"><span class="dleg-dot" style="background:${x.color}"></span>${x.name}</span><span class="dleg-v">${fmtFn(x[valKey])}</span></div>`).join('');
+}
+
+function renderDeviceRow(devs){
+  makeDonut('convDevChart','convDevLeg',devs,'convPct',null,v=>v+'%');
+  makeDonut('costDevChart','costDevLeg',devs,'costPct',null,v=>v+'%');
+  makeDonut('clickDevChart','clickDevLeg',devs,'clickPct',null,v=>v+'%');
+  // update legend labels with actual numbers
+  document.getElementById('convDevLeg').innerHTML=devs.map(x=>`
+    <div class="dleg-item"><span class="dleg-l"><span class="dleg-dot" style="background:${x.color}"></span>${x.name}</span><span class="dleg-v">${x.conv.toLocaleString()} (${x.convPct}%)</span></div>`).join('');
+  document.getElementById('costDevLeg').innerHTML=devs.map(x=>`
+    <div class="dleg-item"><span class="dleg-l"><span class="dleg-dot" style="background:${x.color}"></span>${x.name}</span><span class="dleg-v">$${x.cost.toLocaleString()} (${x.costPct}%)</span></div>`).join('');
+  document.getElementById('clickDevLeg').innerHTML=devs.map(x=>`
+    <div class="dleg-item"><span class="dleg-l"><span class="dleg-dot" style="background:${x.color}"></span>${x.name}</span><span class="dleg-v">${x.clicks.toLocaleString()} (${x.clickPct}%)</span></div>`).join('');
+}
+
+function bars(items){
+  const mx=Math.max(...items.map(x=>x.p));
+  return items.map((x,i)=>`
+    <div class="dbar-row">
+      <div class="dbar-lbl">${x.l}</div>
+      <div class="dbar-track"><div class="dbar-fill" style="width:${Math.round(x.p/mx*100)}%;${i%2===1?'background:var(--orange-light)':''}"></div></div>
+      <div class="dbar-val">${x.p}%</div>
+    </div>`).join('');
+}
+function renderDemoRow(gender,age,income){
+  document.getElementById('demo-gender').innerHTML=`<div class="demo-bars">${bars(gender)}</div>
+    <div style="margin-top:10px;font-size:11px;color:var(--text-light)">Total conversions: ${gender.reduce((s,x)=>s+x.v,0).toLocaleString()}</div>`;
+  document.getElementById('demo-age').innerHTML=`<div class="demo-bars">${bars(age)}</div>
+    <div style="margin-top:10px;font-size:11px;color:var(--text-light)">Top age group: ${age.sort((a,b)=>b.p-a.p)[0].l}</div>`;
+  document.getElementById('demo-income').innerHTML=`<div class="demo-bars">${bars(income)}</div>
+    <div style="margin-top:10px;font-size:11px;color:var(--text-light)">Top income bracket: ${income.sort((a,b)=>b.p-a.p)[0].l}</div>`;
+}
+
+function geoTable(items){
+  return `<thead><tr><th>Location</th><th>Conv.</th><th>Conv. Rate</th><th>Share</th></tr></thead>
+  <tbody>${items.map((g,i)=>`
+    <tr>
+      <td><span style="font-size:11px;font-weight:700;color:var(--text-light);margin-right:6px">#${i+1}</span><span style="font-weight:500">${g.name}</span></td>
+      <td>${g.conv.toLocaleString()}</td>
+      <td><span style="font-weight:600;color:var(--orange-deep)">${g.rate}</span></td>
+      <td><div class="geo-bar-inline"><div class="geo-bi-track"><div class="geo-bi-fill" style="width:${g.pct}%"></div></div><span style="font-size:11px;color:var(--text-mid)">${g.pct}%</span></div></td>
+    </tr>`).join('')}
+  </tbody>`;
+}
+function renderGeoRow(state,city){
+  document.getElementById('geo-state').innerHTML=geoTable(state);
+  document.getElementById('geo-city').innerHTML=geoTable(city);
+}
+
+// ═══════════════════════════════════════════════
+// US HEATMAP TILE GRID
+// ═══════════════════════════════════════════════
+function heatColor(val,max){
+  const t=Math.pow(Math.min(val/max,1),0.55);
+  const r=Math.round(255+(234-255)*t);
+  const g=Math.round(248+(88-248)*t);
+  const b=Math.round(240+(12-240)*t);
+  return `rgb(${r},${g},${b})`;
+}
+function textColor(val,max){
+  return (val/max)>0.55?'#FFF8F0':'#1C1410';
+}
+function renderHeatmap(){
+  const f=getScale();
+  const prodId=document.getElementById('conv-sel')?document.getElementById('conv-sel').value:'all';
+  // build per-state scale modifier based on selected product
+  const prodMod={all:1,H001:0.232,H002:0.250,H003:0.295,H004:0.106,HO05:0.101,H005:0.101};
+  const mod=prodMod[prodId]||1;
+  const stateVals={};
+  let total=0;
+  Object.entries(STATE_CONV_BASE).forEach(([s,v])=>{
+    stateVals[s]=Math.round(v*f*mod);
+    total+=stateVals[s];
+  });
+  const maxV=Math.max(...Object.values(stateVals));
+  // update total badge
+  const tb=document.getElementById('heatmap-total');
+  if(tb)tb.textContent='Total: '+total.toLocaleString()+' conv.';
+
+  const CELL=36,GAP=3,COLS=11,ROWS=9;
+  const W=COLS*(CELL+GAP)+GAP+20,H=ROWS*(CELL+GAP)+GAP+10;
+  const svg=document.getElementById('heatmap-svg');
+  if(!svg)return;
+  svg.setAttribute('width',W);svg.setAttribute('height',H);
+  svg.setAttribute('viewBox',`0 0 ${W} ${H}`);
+  svg.innerHTML='';
+
+  TILES.forEach(([abbr,row,col])=>{
+    const x=GAP+col*(CELL+GAP)+10;
+    const y=GAP+row*(CELL+GAP);
+    const val=stateVals[abbr]||0;
+    const fill=val>0?heatColor(val,maxV):'#F5EDE0';
+    const txtFill=val>0?textColor(val,maxV):'#A8845F';
+
+    const rect=document.createElementNS('http://www.w3.org/2000/svg','rect');
+    rect.setAttribute('x',x);rect.setAttribute('y',y);
+    rect.setAttribute('width',CELL);rect.setAttribute('height',CELL);
+    rect.setAttribute('rx',5);rect.setAttribute('ry',5);
+    rect.setAttribute('fill',fill);
+    rect.style.cursor='pointer';
+    rect.style.transition='opacity .2s';
+
+    const text=document.createElementNS('http://www.w3.org/2000/svg','text');
+    text.setAttribute('x',x+CELL/2);text.setAttribute('y',y+CELL/2-2);
+    text.setAttribute('text-anchor','middle');text.setAttribute('dominant-baseline','middle');
+    text.setAttribute('font-size','8');text.setAttribute('font-family','DM Sans,sans-serif');
+    text.setAttribute('font-weight','700');text.setAttribute('fill',txtFill);
+    text.textContent=abbr;
+
+    const valText=document.createElementNS('http://www.w3.org/2000/svg','text');
+    valText.setAttribute('x',x+CELL/2);valText.setAttribute('y',y+CELL/2+9);
+    valText.setAttribute('text-anchor','middle');valText.setAttribute('dominant-baseline','middle');
+    valText.setAttribute('font-size','7');valText.setAttribute('font-family','DM Sans,sans-serif');
+    valText.setAttribute('fill',txtFill);valText.setAttribute('opacity','0.8');
+    valText.textContent=val>=1000?(val/1000).toFixed(1)+'k':val;
+
+    const tip=document.getElementById('heatmap-tooltip');
+    rect.addEventListener('mouseenter',()=>{
+      rect.setAttribute('opacity','0.8');
+      if(tip)tip.textContent=abbr+': '+val.toLocaleString()+' conversions';
+    });
+    rect.addEventListener('mouseleave',()=>{
+      rect.setAttribute('opacity','1');
+      if(tip)tip.textContent='';
+    });
+
+    svg.appendChild(rect);
+    svg.appendChild(text);
+    svg.appendChild(valText);
+  });
+}
+
+// ═══════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════
+window.addEventListener('load',()=>{
+  initTrend();
+  renderChannels();
+  renderSkus();
+  renderProd();
+  renderConv();
+  renderHeatmap();
+});
+</script>
+</body>
+</html>
